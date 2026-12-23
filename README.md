@@ -17,6 +17,23 @@ tab.open_tab()
 
 The supplied library depends on executor file and custom asset APIs. It requires a network connection on the first run to fetch [fs Tahoma 8px](https://github.com/i77lhm/storage/blob/9010ac4b563169d4e83126ab90e32796778a8570/fonts/fs-tahoma-8px.ttf). The font binary is not bundled.
 
+## Theme presets
+
+Open **Style → Theme** and select a swatch. Hover to read its name. The underline marks the active palette. Select the first swatch to restore Atlanta. Adjusting an individual color shows **Custom** until the colors match a preset again.
+
+Each palette coordinates the accent, glow, gradient, borders, text and text outline. Applying one stops rainbow cycling for those colors. Saved configurations store the individual colors.
+
+| Palette | Accent | Palette | Accent |
+| --- | --- | --- | --- |
+| Glacier | `#74DDFF` | Ember | `#FF914A` |
+| Cobalt | `#719FFF` | Gold | `#FFD253` |
+| Ultraviolet | `#B18AFF` | Toxic | `#BCFA45` |
+| Orchid | `#EC82FF` | Emerald | `#44F399` |
+| Bubblegum | `#FF78B5` | Aquamarine | `#36F6E1` |
+| Crimson | `#FF5269` | Platinum | `#F2F5FF` |
+
+After creating a window, call `library:apply_preset("Ultraviolet")` to select a palette or `library:apply_preset("Atlanta")` to restore the original.
+
 ## Text rendering
 
 At the original 12px size, a standard space advances 160 font units, or 2.5 screen pixels. Words following an odd number of spaces can start between pixels. The fork uses 192 units (3 pixels) in a separate local font cache under `raeleigh/fonts`. It retains the glyph shapes, weight, colors, outlines and existing layout. Text may occupy half a pixel more per space. The original font files remain untouched.

@@ -540,6 +540,93 @@ local config_holder
         insert(themes.utility[theme][property], instance)
     end
 
+-- Each swatch uses one hue throughout the interface. The first entry
+-- preserves the release colors and doubles as a reset.
+local palettes = {
+    -- Name          Accent    Glow      Inline    Top      Bottom    Text      Outline   Text outline
+    {"Atlanta",     "6078BE", "6078BE", "2D2D2D", "1E1E1E", "141414", "B4B4B4", "0A0A0A", "000000"},
+    {"Glacier",     "74DDFF", "13BFFF", "304B60", "172938", "0E1823", "DAF4FF", "050E16", "020B12"},
+    {"Cobalt",      "719FFF", "306AFF", "313F65", "192442", "0F1429", "DBE6FF", "060A19", "030612"},
+    {"Ultraviolet", "B18AFF", "853DFF", "493769", "291F40", "171126", "EDE4FF", "0D071B", "090411"},
+    {"Orchid",      "EC82FF", "DC32FF", "56345F", "311C39", "1C1024", "F9DFFF", "100716", "09030D"},
+    {"Bubblegum",   "FF78B5", "FF328D", "64354D", "391D2D", "230F1B", "FFE4F1", "140811", "0E0309"},
+    {"Crimson",     "FF5269", "FF183C", "602934", "341820", "1D0E14", "FFE0E4", "110509", "0C0204"},
+    {"Ember",       "FF914A", "FF5C13", "5F3D2C", "352219", "20140F", "FFEBDD", "130A06", "0C0602"},
+    {"Gold",        "FFD253", "FFAC0A", "58482C", "302818", "1C180F", "FFF1CC", "100D06", "080600"},
+    {"Toxic",       "BCFA45", "9EEF00", "414F26", "242E15", "141B0C", "EFFFD0", "0B1004", "050800"},
+    {"Emerald",     "44F399", "00DA72", "23503C", "142E23", "0B1C15", "D9FFEB", "040F0A", "010805"},
+    {"Aquamarine",  "36F6E1", "00DDCB", "255051", "122E30", "0A1B1D", "D7FFFA", "031012", "010808"},
+    {"Platinum",    "F2F5FF", "BBC4DC", "434957", "272B34", "15181F", "E5E9F3", "090B10", "000000"},
+}
+local themeKeys = {"accent","glow","inline","low_contrast","high_contrast","text","outline","text_outline"}
+local themeFlags = {"Accent","Glow","Inline","low_contrast","high_contrast","Main","Outline","Text Outline"}
+local refreshSwatches
+
+function library:apply_preset(name)
+    for _, palette in ipairs(palettes) do
+        if palette[1] == name then
+            for i, flag in ipairs(themeFlags) do
+                local rainbow = self.config_flags[flag .. "_RAINBOW_FLAG"]
+                if rainbow then rainbow(false) end
+                self.config_flags[flag](hex(palette[i+1]), 1)
+            end
+            return true
+        end
+    end
+    return false
+end
+
+local function paletteRow(section)
+    local row = library:create("Frame", {
+        Parent=section.holder, Name="ThemePresets", Size=dim2(1,-8,0,20),
+        BackgroundTransparency=1,
+    })
+    local title = library:create("TextLabel", {
+        Parent=row, Name="CurrentPreset", FontFace=library.font, TextSize=12,
+        TextColor3=themes.preset.text, TextXAlignment=Enum.TextXAlignment.Left,
+        Position=dim2(0,2,0,0), Size=dim2(0,91,1,0), BackgroundTransparency=1,
+    })
+    local markers = {}
+    local selected = "Atlanta"
+    local hover
+    local function caption()
+        title.Text = hover or selected
+    end
+    for i, palette in ipairs(palettes) do
+        local name = palette[1]
+        local swatch = library:create("ImageButton", {
+            Parent=row, Name=name, Image="", AutoButtonColor=false, BorderSizePixel=0,
+            BackgroundColor3=hex(palette[2]), Position=dim2((i-1)/#palettes,94*(1-(i-1)/#palettes),0,1),
+            Size=dim2(1/#palettes,-94/#palettes-3,0,13),
+        })
+        library:create("UIStroke",{Parent=swatch,Color=rgb(5,5,8),Thickness=1})
+        markers[i] = library:create("Frame",{
+            Parent=swatch, Name="Selected", BorderSizePixel=0, BackgroundColor3=hex(palette[7]),
+            Size=dim2(1,0,0,2), Position=dim2(0,0,1,3),
+        })
+        library:connection(swatch.MouseEnter,function() hover=name; caption() end)
+        library:connection(swatch.MouseLeave,function() hover=nil; caption() end)
+        library:connection(swatch.Activated,function() library:apply_preset(name) end)
+    end
+    refreshSwatches = function()
+        selected = "Custom"
+        for i, palette in ipairs(palettes) do
+            local matches = true
+            for j,key in ipairs(themeKeys) do
+                if themes.preset[key]:ToHex():upper() ~= palette[j+1] then
+                    matches = false
+                    break
+                end
+            end
+            markers[i].Visible = matches
+            if matches then selected = palette[1] end
+        end
+        caption()
+    end
+    refreshSwatches()
+end
+
+
     function library:update_theme(theme, color)
         for _, property in next, themes.utility[theme] do 
 
@@ -550,7 +637,8 @@ local config_holder
             end 
         end 
 
-        themes.preset[theme] = color 
+        themes.preset[theme] = color
+        if refreshSwatches then refreshSwatches() end
     end 
 
     function library:connection(signal, callback)
@@ -1684,8 +1772,9 @@ local config_holder
 
             local column = setmetatable(items, library):column() 
             local section = column:section({name = "Theme"})
+            paletteRow(section)
             section:label({name = "Accent"})
-            :colorpicker({name = "Accent", color = themes.preset.accent, flag = "accent", callback = function(color, alpha)
+            :colorpicker({name = "Accent", color = themes.preset.accent, callback = function(color, alpha)
                 library:update_theme("accent", color)
             end, flag = "Accent"})
             section:label({name = "Contrast"})
@@ -1721,7 +1810,7 @@ local config_holder
             end, flag = "Main"})
             :colorpicker({name = "Outline", color = themes.preset.text_outline, callback = function(color, alpha)
                 library:update_theme("text_outline", color)
-            end, flag = "Outline"})
+            end, flag = "Text Outline"})
             section:label({name = "Glow"})
             :colorpicker({name = "Glow", color = themes.preset.glow, callback = function(color, alpha)
                 library:update_theme("glow", color)
@@ -3449,6 +3538,7 @@ local config_holder
         library:hoverify(toggle_holder, toggle)
 
         function cfg.set(bool)
+            cfg.enabled = bool
             library:tween(accent, {BackgroundTransparency = bool and 0 or 1})
             flags[cfg.flag] = bool
             
