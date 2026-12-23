@@ -37,6 +37,9 @@ After creating a window, call `library:apply_preset("Ultraviolet")` to select a 
 
 ## Text rendering
 
+Use **Style → Other → UI Size** to scale the panels from 12 to 15px. The default is 13px. Choose 12px for the original pixel grid. Bordeaux keeps its burgundy controls and uses lighter text for contrast.
+
+
 At the original 12px size, a standard space advances 160 font units, or 2.5 screen pixels. Words following an odd number of spaces can start between pixels. The fork uses 192 units (3 pixels) in a separate local font cache under `raeleigh/fonts`. It retains the glyph shapes, weight, colors, outlines and existing layout. Text may occupy half a pixel more per space. The original font files remain untouched.
 
 The fix targets the supplied font version at native scale. Fractional UI scaling or resizing a screenshot can still soften text. The original demo and existing ESP project are independent.

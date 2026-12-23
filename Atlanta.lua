@@ -362,16 +362,18 @@ local config_holder
                 local viewport_x = camera.ViewportSize.X
                 local viewport_y = camera.ViewportSize.Y
 
+                local scale = frame:FindFirstChildOfClass("UIScale")
+                local factor = scale and scale.Scale or 1
                 local current_size = dim2(
                     start_size.X.Scale,
                     math.clamp(
-                        start_size.X.Offset + (input.Position.X - start.X),
+                        start_size.X.Offset + (input.Position.X - start.X)/factor,
                         og_size.X.Offset,
                         viewport_x
                     ),
                     start_size.Y.Scale,
                     math.clamp(
-                        start_size.Y.Offset + (input.Position.Y - start.Y),
+                        start_size.Y.Offset + (input.Position.Y - start.Y)/factor,
                         og_size.Y.Offset,
                         viewport_y
                     )
@@ -421,13 +423,13 @@ local config_holder
                     clamp(
                         start_size.X.Offset + (input.Position.X - start.X),
                         0,
-                        viewport_x - frame.Size.X.Offset
+                        math.max(0,viewport_x - frame.AbsoluteSize.X)
                     ),
                     0,
                     clamp(
                         start_size.Y.Offset + (input.Position.Y - start.Y),
                         0,
-                        viewport_y - frame.Size.Y.Offset
+                        math.max(0,viewport_y - frame.AbsoluteSize.Y)
                     )
                 )
 
@@ -550,7 +552,7 @@ local palettes = {
     {"Ultraviolet", "B18AFF", "853DFF", "493769", "291F40", "171126", "EDE4FF", "0D071B", "090411"},
     {"Orchid",      "EC82FF", "DC32FF", "56345F", "311C39", "1C1024", "F9DFFF", "100716", "09030D"},
     {"Bubblegum",   "FF78B5", "FF328D", "64354D", "391D2D", "230F1B", "FFE4F1", "140811", "0E0309"},
-    {"Bordeaux",    "B14C71", "852345", "270915", "16040C", "0F0207", "B4B4B4", "0D0106", "000000"},
+    {"Bordeaux",    "B14C71", "852345", "270915", "16040C", "0F0207", "F2DFE6", "0D0106", "000000"},
     {"Crimson",     "FF5269", "FF183C", "602934", "341820", "1D0E14", "FFE0E4", "110509", "0C0204"},
     {"Ember",       "FF914A", "FF5C13", "5F3D2C", "352219", "20140F", "FFEBDD", "130A06", "0C0602"},
     {"Gold",        "FFD253", "FFAC0A", "58482C", "302818", "1C180F", "FFF1CC", "100D06", "080600"},
@@ -561,6 +563,11 @@ local palettes = {
 }
 local themeKeys = {"accent","glow","inline","low_contrast","high_contrast","text","outline","text_outline"}
 local themeFlags = {"Accent","Glow","Inline","low_contrast","high_contrast","Main","Outline","Text Outline"}
+-- Selected text needs more contrast than a filled swatch.
+local function accentText(color)
+    if color:ToHex():upper() == "B14C71" then return hex("FF97B9") end
+    return color
+end
 local refreshSwatches
 
 function library:apply_preset(name)
@@ -632,8 +639,10 @@ end
         for _, property in next, themes.utility[theme] do 
 
             for m, object in next, property do 
-                if object[_] == themes.preset[theme] or object.ClassName == "UIGradient" then
-                    object[_] = color 
+                local label = theme == "accent" and _ == "TextColor3"
+                local previous = label and accentText(themes.preset.accent) or themes.preset[theme]
+                if object[_] == previous or object.ClassName == "UIGradient" then
+                    object[_] = label and accentText(color) or color
                 end
             end 
         end 
@@ -652,6 +661,7 @@ end
 
     function library:apply_stroke(parent) 
         local stroke = library:create("UIStroke", {
+            Name = "AtlantaTextStroke",
             Parent = parent,
             Color = themes.preset.text_outline, 
             LineJoinMode = Enum.LineJoinMode.Miter
@@ -661,6 +671,11 @@ end
     end
 
     function library:create(instance, options)
+        -- Each text widget already received its theme stroke at construction.
+        if instance == "UIStroke" and options.Parent and not options.ApplyStrokeMode then
+            local existing = options.Parent:FindFirstChild("AtlantaTextStroke")
+            if existing then return existing end
+        end
         local ins = Instance.new(instance) 
         
         for prop, value in next, options do 
@@ -772,6 +787,24 @@ end
         return cfg
     end 
 
+    local panelScales = {}
+    local stylePanel
+    local uiPixels = 13
+    function library:set_ui_size(pixels)
+        pixels = math.clamp(math.round(pixels),12,15)
+        if pixels == uiPixels then return end
+        local ratio = pixels/uiPixels
+        uiPixels = pixels
+        local pivot = stylePanel and vec2(stylePanel.Position.X.Offset,stylePanel.Position.Y.Offset)
+            or camera.ViewportSize/2
+        for frame, scale in pairs(panelScales) do
+            local old = frame.Position
+            local pos = pivot + (vec2(old.X.Offset, old.Y.Offset)-pivot)*ratio
+            scale.Scale = pixels/12
+            frame.Position = dim_offset(math.round(pos.X),math.max(0,math.round(pos.Y)))
+        end
+    end
+
     function library:panel(options) 
         local cfg = {
             name = options.text or options.name or "Window", 
@@ -805,6 +838,9 @@ end
                     Size = cfg.size,
                     BorderSizePixel = 0,
                     BackgroundColor3 = themes.preset.outline
+                })
+                panelScales[items.main_holder] = library:create("UIScale",{
+                    Parent=items.main_holder, Scale=uiPixels/12,
                 })
                 library:draggify(items.main_holder)
                 library:make_resizable(items.main_holder)
@@ -878,7 +914,7 @@ end
                     Parent = items.window_holder,
                     Name = "",
                     FontFace = library.font,
-                    TextColor3 = themes.preset.accent,
+                    TextColor3 = accentText(themes.preset.accent),
                     BorderColor3 = rgb(0, 0, 0),
                     Text = cfg.name,
                     BackgroundTransparency = 1,
@@ -1658,7 +1694,7 @@ end
             local main_window = library:panel({
                 name = properties and properties.name or "raeleigh | ", 
                 size = dim2(0, 604, 0, 628),
-                position = dim2(0, (camera.ViewportSize.X / 2) - 302 - 96, 0, (camera.ViewportSize.Y / 2) - 421 - 12),
+                position = dim2(0, (camera.ViewportSize.X / 2) - math.round(398*uiPixels/12), 0, math.max(0,math.round(camera.ViewportSize.Y/2-433*uiPixels/12))),
                 image = "rbxassetid://98823308062942",
             })
 
@@ -1770,6 +1806,7 @@ end
             end) 
 
             local items = style.items
+            stylePanel = items.main_holder
 
             local column = setmetatable(items, library):column() 
             local section = column:section({name = "Theme"})
@@ -1822,6 +1859,9 @@ end
                 end
             end})
             local section = column:section({name = "Other"})
+            section:slider({name="UI Size", flag="ui_text_pixels", min=12, max=15,
+                default=uiPixels, interval=1, suffix="px",
+                callback=function(value) library:set_ui_size(value) end})
             section:label({name = "UI Bind"})
             :keybind({callback = window.set_menu_visibility, key = Enum.KeyCode.Insert})
             section:toggle({name = "Keybind List", flag = "keybind_list", callback = function(bool)
@@ -1938,7 +1978,7 @@ end
                 name = "Playerlist", 
                 anchor_point = vec2(0, 0),
                 size = dim2(0, 529, 0, 445),
-                position = dim2(0, main_window.items.main_holder.AbsolutePosition.X - 531, 0, main_window.items.main_holder.AbsolutePosition.Y),
+                position = dim2(0, main_window.items.main_holder.AbsolutePosition.X - math.round(529*uiPixels/12) - 2, 0, main_window.items.main_holder.AbsolutePosition.Y),
                 image = "rbxassetid://107070078834415",
             })  
             
@@ -2733,7 +2773,7 @@ end
             local button = library.current_tab[1] 
             button.Size = dim2(1, -2, 1, 0) -- ENABLED
             button:FindFirstChildOfClass("UIGradient").Rotation = -90
-            button:FindFirstChildOfClass("TextLabel").TextColor3 = themes.preset.accent 
+            button:FindFirstChildOfClass("TextLabel").TextColor3 = accentText(themes.preset.accent)
 
             library.current_tab[2].Visible = true 
 
@@ -2969,7 +3009,7 @@ end
                 ScrollingFrame.Visible = bool 
                 UIGradient.Rotation = bool and -90 or 90
                 tabb.Size = dim2(0, 0, 1, bool and 1 or 0)
-                text.TextColor3 = bool and themes.preset.accent or themes.preset.text
+                text.TextColor3 = bool and accentText(themes.preset.accent) or themes.preset.text
             end
 
             library:connection(tabb.MouseButton1Click, function()
@@ -3323,7 +3363,8 @@ end
             cfg.value = math.clamp(library:round(value, cfg.intervals), cfg.min, cfg.max)
 
             fill.Size = dim2((cfg.value - cfg.min) / (cfg.max - cfg.min), 0, 1, 0)
-            slidertext.Text = tostring(cfg.value) .. cfg.suffix .. "/" .. tostring(cfg.max) .. cfg.suffix
+            slidertext.Text = tostring(cfg.value) .. cfg.suffix
+                .. (cfg.flag == "ui_text_pixels" and "" or "/" .. tostring(cfg.max) .. cfg.suffix)
             flags[cfg.flag] = cfg.value
 
             cfg.callback(flags[cfg.flag])
@@ -4950,7 +4991,7 @@ end
                 if v.Text == value or (is_table and find(value, v.Text)) then 
                     insert(selected, v.Text)
                     cfg.multi_items = selected
-                    v.TextColor3 = themes.preset.accent
+                    v.TextColor3 = accentText(themes.preset.accent)
                 else 
                     v.TextColor3 = themes.preset.text
                 end
@@ -5236,7 +5277,7 @@ end
                     end 
 
                     cfg.current_instance = button 
-                    button.TextColor3 = themes.preset.accent 
+                    button.TextColor3 = accentText(themes.preset.accent)
 
                     flags[cfg.flag] = button.text
                     
@@ -5258,7 +5299,7 @@ end
         function cfg.set(value)
             for _, buttons in next, cfg.option_instances do 
                 if buttons.Text == value then 
-                    buttons.TextColor3 = themes.preset.accent 
+                    buttons.TextColor3 = accentText(themes.preset.accent)
                 else 
                     buttons.TextColor3 = themes.preset.text 
                 end 
@@ -5920,7 +5961,7 @@ end
                 Parent = TextButton,
                 Name = "",
                 FontFace = library.font,
-                TextColor3 = tostring(player) ~= lp.Name and themes.preset.text or rgb(0, 0, 255),
+                TextColor3 = tostring(player) ~= lp.Name and themes.preset.text or accentText(themes.preset.accent),
                 BorderColor3 = rgb(0, 0, 0),
                 Text = tostring(player) ~= lp.Name and "Neutral" or "LocalPlayer",
                 BackgroundTransparency = 1,
@@ -5931,6 +5972,9 @@ end
                 BackgroundColor3 = rgb(255, 255, 255)
             })
 
+            if tostring(player) == lp.Name then
+                library:apply_theme(priority_text, "accent", "TextColor3")
+            end
             local Frame = library:create("Frame", {
                 Parent = priority_text,
                 Name = "",
@@ -5983,7 +6027,7 @@ end
                 end     
 
                 selected_button = player_name 
-                player_name.TextColor3 = themes.preset.accent 
+                player_name.TextColor3 = accentText(themes.preset.accent)
 
                 library.selected_player = player_name.Text
                 library.config_flags["PLAYERLIST_DROPDOWN"](path.priority_text.Text)
