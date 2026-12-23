@@ -787,9 +787,30 @@ end
         return cfg
     end 
 
-    local panelScales = {}
-    local stylePanel
+    -- Keep Tahoma at native 12px. Resize geometry in whole pixels only.
     local uiPixels = 13
+    local stylePanel
+    local panels, controls = {}, {}
+    local function scaled(n)
+        return math.round(n * uiPixels / 12)
+    end
+
+    local function sizeControl(item, base)
+        local extra = uiPixels - 12
+        if item:IsA("UIListLayout") then
+            item.Padding = dim(0,4+extra)
+        else
+            item.Size = dim2(base.X.Scale,base.X.Offset + (base.X.Scale == 0 and 2*extra or 0),
+                base.Y.Scale,base.Y.Offset + 2*extra)
+        end
+    end
+
+    local function fitControl(item)
+        local base = item:IsA("UIListLayout") and true or item.Size
+        controls[item] = base
+        sizeControl(item,base)
+    end
+
     function library:set_ui_size(pixels)
         pixels = math.clamp(math.round(pixels),12,15)
         if pixels == uiPixels then return end
@@ -797,11 +818,17 @@ end
         uiPixels = pixels
         local pivot = stylePanel and vec2(stylePanel.Position.X.Offset,stylePanel.Position.Y.Offset)
             or camera.ViewportSize/2
-        for frame, scale in pairs(panelScales) do
+        for frame, original in pairs(panels) do
             local old = frame.Position
-            local pos = pivot + (vec2(old.X.Offset, old.Y.Offset)-pivot)*ratio
-            scale.Scale = pixels/12
+            local pos = pivot + (vec2(old.X.Offset,old.Y.Offset)-pivot)*ratio
+            local size = frame.Size
+            local w = math.max(original.X.Offset, math.round(size.X.Offset*ratio))
+            local h = math.max(original.Y.Offset, math.round(size.Y.Offset*ratio))
+            frame.Size = dim2(size.X.Scale,w,size.Y.Scale,h)
             frame.Position = dim_offset(math.round(pos.X),math.max(0,math.round(pos.Y)))
+        end
+        for item,base in pairs(controls) do
+            if item.Parent then sizeControl(item,base) else controls[item] = nil end
         end
     end
 
@@ -839,11 +866,11 @@ end
                     BorderSizePixel = 0,
                     BackgroundColor3 = themes.preset.outline
                 })
-                panelScales[items.main_holder] = library:create("UIScale",{
-                    Parent=items.main_holder, Scale=uiPixels/12,
-                })
+                panels[items.main_holder] = cfg.size
                 library:draggify(items.main_holder)
                 library:make_resizable(items.main_holder)
+                items.main_holder.Size = dim2(cfg.size.X.Scale, scaled(cfg.size.X.Offset),
+                    cfg.size.Y.Scale, scaled(cfg.size.Y.Offset))
 
                 local Close = library:create( "TextButton" , {
                     Parent = items.main_holder;
@@ -1785,7 +1812,7 @@ end
             })
             
             library:apply_theme(UIGradient, "contrast", "Color") 
-            library:make_resizable(items.main_holder) 
+
         -- 
 
         -- theming 
@@ -1859,8 +1886,8 @@ end
                 end
             end})
             local section = column:section({name = "Other"})
-            section:slider({name="UI Size", flag="ui_text_pixels", min=12, max=15,
-                default=uiPixels, interval=1, suffix="px",
+            section:slider({name="Control Size", flag="ui_text_pixels", min=12, max=15,
+                default=uiPixels, interval=1, suffix="",
                 callback=function(value) library:set_ui_size(value) end})
             section:label({name = "UI Bind"})
             :keybind({callback = window.set_menu_visibility, key = Enum.KeyCode.Insert})
@@ -2997,7 +3024,8 @@ end
                     HorizontalAlignment = Enum.HorizontalAlignment.Center,
                     Padding = dim(0, 4)
                 })
-                
+                fitControl(UIListLayout)
+
                 local UIPadding = library:create("UIPadding", {
                     Parent = ScrollingFrame,
                     Name = "",
@@ -3151,13 +3179,14 @@ end
         })
         cfg.holder = elements 
 
-        library:create("UIListLayout", {
+        local rows = library:create("UIListLayout", {
             Parent = elements,
             Padding = dim(0, 4),
             HorizontalAlignment = Enum.HorizontalAlignment.Center,
             SortOrder = Enum.SortOrder.LayoutOrder
         })
 
+        fitControl(rows)
         library:create("UIPadding", {
             Parent = ScrollingFrame,
             PaddingBottom = dim(0, 10)
@@ -3266,6 +3295,7 @@ end
                 library:hoverify(slider_REAL, slider)
             end
 
+            fitControl(slider)
             local inline = library:create("Frame", {
                 Parent = slider,
                 Name = "inline",
@@ -3488,13 +3518,13 @@ end
                 Text = cfg.name,
                 Name = "text",
                 BackgroundTransparency = 1,
-                Size = dim2(0, 0, 1, -1),
+                Size = dim2(0, 0, 1, 0),
                 BorderSizePixel = 0,
                 AutomaticSize = Enum.AutomaticSize.X,
                 TextSize = 12,
                 BackgroundColor3 = rgb(255, 255, 255)
             })
-        
+
             library:create("UIStroke", {
                 Parent = text,
                 LineJoinMode = Enum.LineJoinMode.Miter
@@ -3503,10 +3533,12 @@ end
             library:create("UIListLayout", {
                 Parent = left_components,
                 Padding = dim(0, 5),
+                VerticalAlignment = Enum.VerticalAlignment.Center,
                 Name = "_",
                 FillDirection = Enum.FillDirection.Horizontal
             })
         
+            fitControl(left_components)
             local toggle = library:create("TextButton", {
                 Parent = left_components,
                 Name = "!toggle",
@@ -3519,6 +3551,7 @@ end
                 ZIndex = 1, 
                 BackgroundColor3 = themes.preset.outline
             }) library:apply_theme(toggle, "outline", "BackgroundColor3") 
+            fitControl(toggle)
             library:apply_theme(toggle, "accent", "BackgroundColor3") 
 
             local inline = library:create("Frame", {
@@ -4737,6 +4770,7 @@ end
                 AutoButtonColor = false, 
             }) library:apply_theme(dropdown, "outline", "BackgroundColor3") 
             
+            fitControl(dropdown)
             library:hoverify(dropdown_REAL, dropdown)
 
             local inline = library:create("Frame", {
@@ -4849,7 +4883,7 @@ end
                 BorderColor3 = rgb(0, 0, 0),
                 Name = "dropdown_holder",
                 BackgroundTransparency = 1,
-                Position = dim2(0, dropdown.AbsolutePosition.X + 1, 0, dropdown.AbsolutePosition.Y + 22),
+                Position = dim2(0, dropdown.AbsolutePosition.X + 1, 0, dropdown.AbsolutePosition.Y + dropdown.AbsoluteSize.Y + 4),
                 Size = dim2(0, dropdown.AbsoluteSize.X, 0, cfg.scrolling and 180 or 0),
                 BorderSizePixel = 0,
                 AutomaticSize = cfg.scrolling and Enum.AutomaticSize.None or Enum.AutomaticSize.Y,
@@ -4978,7 +5012,7 @@ end
                 end
 
                 dropdown_holder.Size = dim2(0, dropdown.AbsoluteSize.X, 0, dropdown_holder.Size.Y.Offset)
-                dropdown_holder.Position = dim2(0, dropdown.AbsolutePosition.X + 1, 0, dropdown.AbsolutePosition.Y + 22)                    
+                dropdown_holder.Position = dim2(0, dropdown.AbsolutePosition.X + 1, 0, dropdown.AbsolutePosition.Y + dropdown.AbsoluteSize.Y + 4)
             end
         end
 
@@ -5555,6 +5589,7 @@ end
             Text = ""
         })
 
+        fitControl(button)
         library:hoverify(button, button)
         
         library:apply_theme(button, "outline", "BackgroundColor3") 
