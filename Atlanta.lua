@@ -216,23 +216,67 @@ for _, path in next, library.folders do
     makefolder(library.directory .. path)
 end 
 
-writefile("ffff.ttf", game:HttpGet("https://raw.githubusercontent.com/i77lhm/storage/main/fonts/fs-tahoma-8px.ttf"))
+-- The 12px face has 64 font units per displayed pixel. U+0020 is
+-- glyph 1 in this release, the only ASCII advance off that grid.
+local function alignSpaces(bytes)
+    local head, metrics, record
+    for offset = 12, 12 + (string.unpack(">I2",bytes,5)-1)*16, 16 do
+        local tag = bytes:sub(offset+1,offset+4)
+        if tag == "head" then head = string.unpack(">I4",bytes,offset+9) end
+        if tag == "hmtx" then
+            metrics = string.unpack(">I4",bytes,offset+9)
+            record = offset
+        end
+    end
+    assert(head and metrics and #bytes == 292976, "Unexpected fs Tahoma file")
+    local sum = string.unpack(">I4",bytes,record+5)
+    local adjustment = string.unpack(">I4",bytes,head+9)
+    assert(sum == 4162907328 and string.unpack(">I2",bytes,metrics+5) == 160,
+        "Unexpected fs Tahoma spacing")
+    local function replace(offset,format,value)
+        local chunk = string.pack(format,value)
+        bytes = bytes:sub(1,offset)..chunk..bytes:sub(offset+#chunk+1)
+    end
+    -- Change only the space advance, from 2.5 to 3 pixels. Its high
+    -- word changes once in hmtx and once in the table directory.
+    local delta = (192-160)*65536
+    replace(metrics+4,">I2",192)
+    replace(record+4,">I4",(sum+delta)%2^32)
+    replace(head+8,">I4",(adjustment-2*delta)%2^32)
+    return bytes
+end
 
-local tahoma = {
-    name = "SmallestPixel7",
-    faces = {
-        {
-            name = "Regular",
-            weight = 400,
-            style = "normal",
-            assetId = getcustomasset("ffff.ttf")
-        }
-    }
-}
-
-writefile("dddd.ttf", http_service:JSONEncode(tahoma))
-
-library.font = Font.new(getcustomasset("dddd.ttf"), Enum.FontWeight.Regular)
+local fontPath = "raeleigh/fonts/atlanta-tahoma-grid.ttf"
+local familyPath = "raeleigh/fonts/atlanta-tahoma-grid.font"
+local function verifiedCache()
+    if not isfile(fontPath) then return false end
+    local bytes = readfile(fontPath)
+    -- Pinned font's hmtx checksum and space advance (zero-based offsets 112 and 412).
+    return #bytes == 292976 and string.unpack(">I4",bytes,113) == 4165004480
+        and string.unpack(">I2",bytes,413) == 192
+end
+if not verifiedCache() then
+    local fontBytes = game:HttpGet("https://raw.githubusercontent.com/i77lhm/storage/9010ac4b563169d4e83126ab90e32796778a8570/fonts/fs-tahoma-8px.ttf")
+    writefile(fontPath,alignSpaces(fontBytes))
+end
+local descriptor = http_service:JSONEncode({
+    name = "AtlantaTahoma",
+    faces = {{
+        name = "Regular",
+        weight = 400,
+        style = "normal",
+        assetId = getcustomasset(fontPath),
+    }}
+})
+if not isfile(familyPath) or readfile(familyPath) ~= descriptor then
+    writefile(familyPath,descriptor)
+end
+library.font = Font.new(getcustomasset(familyPath),Enum.FontWeight.Regular)
+-- Wait for the actual face before sizing labels with AutomaticSize.
+local sample = Instance.new("TextLabel")
+sample.FontFace, sample.Text = library.font, "Player ESP"
+game:GetService("ContentProvider"):PreloadAsync({sample})
+sample:Destroy()
 
 local config_holder 
 -- 
@@ -5921,6 +5965,8 @@ local config_holder
     end 
 -- 
 -- 
+
+if ... == "library" then return library end
 
 -- documentation 
 local window = library:window({name = os.date('raeleigh |  - %b %d %Y'), size = dim2(0, 750, 0, 782)})
