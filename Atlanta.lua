@@ -967,7 +967,7 @@ end
                     Visible = true,
                     Image = "http://www.roblox.com/asset/?id=18245826428",
                     BackgroundTransparency = 1,
-                    ImageTransparency = 0.8, 
+                    ImageTransparency = 0.93,
                     Position = dim2(0, -20, 0, -20),
                     Size = dim2(1, 40, 1, 40),
                     ZIndex = 2,
