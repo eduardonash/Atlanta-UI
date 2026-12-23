@@ -31,6 +31,7 @@ Each palette coordinates the accent, glow, gradient, borders, text and text outl
 | Orchid | `#EC82FF` | Emerald | `#44F399` |
 | Bubblegum | `#FF78B5` | Aquamarine | `#36F6E1` |
 | Crimson | `#FF5269` | Platinum | `#F2F5FF` |
+| Bordeaux | `#B14C71` | Atlanta | `#6078BE` |
 
 After creating a window, call `library:apply_preset("Ultraviolet")` to select a palette or `library:apply_preset("Atlanta")` to restore the original.
 
