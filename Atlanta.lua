@@ -7,7 +7,6 @@ local gui_service = cloneref(game:GetService("GuiService"))
 local lighting = cloneref(game:GetService("Lighting"))
 local run = cloneref(game:GetService("RunService"))
 local stats = cloneref(game:GetService("Stats"))
-local playerGui = players.LocalPlayer:WaitForChild("PlayerGui")
 local debris = cloneref(game:GetService("Debris"))
 local tween_service = cloneref(game:GetService("TweenService"))
 local sound_service = cloneref(game:GetService("SoundService"))
@@ -698,7 +697,7 @@ end
 -- elements 
     local tooltip_sgui = library:create("ScreenGui", {
         Enabled = true,
-        Parent = playerGui,
+        Parent = gethui(),
         Name = "",
         DisplayOrder = 500, 
     })
@@ -852,7 +851,7 @@ end
             -- Panel
                 items.sgui = library:create("ScreenGui", {
                     Enabled = true,
-                    Parent = playerGui,
+                    Parent = gethui(),
                     Name = "" 
                 })
                 
@@ -1122,13 +1121,13 @@ end
 
     local sgui = library:create("ScreenGui", {
         Enabled = true,
-        Parent = playerGui,
+        Parent = gethui(),
         Name = "",
         DisplayOrder = 999999, 
     })
 
     local notif_holder = library:create("ScreenGui", {
-        Parent = playerGui,
+        Parent = gethui(),
         Name = "",
         IgnoreGuiInset = true, 
         DisplayOrder = 999999, 
@@ -1428,7 +1427,7 @@ end
 
         library.cache = library:create("ScreenGui", {
             Enabled = false,
-            Parent = playerGui,
+            Parent = gethui(),
             Name = "" 
         })
 
