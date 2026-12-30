@@ -7,7 +7,7 @@ local gui_service = cloneref(game:GetService("GuiService"))
 local lighting = cloneref(game:GetService("Lighting"))
 local run = cloneref(game:GetService("RunService"))
 local stats = cloneref(game:GetService("Stats"))
-local coregui = cloneref(game:GetService("CoreGui"))
+local playerGui = players.LocalPlayer:WaitForChild("PlayerGui")
 local debris = cloneref(game:GetService("Debris"))
 local tween_service = cloneref(game:GetService("TweenService"))
 local sound_service = cloneref(game:GetService("SoundService"))
@@ -676,7 +676,8 @@ end
             local existing = options.Parent:FindFirstChild("AtlantaTextStroke")
             if existing then return existing end
         end
-        local ins = Instance.new(instance) 
+        local ins = Instance.new(instance)
+        if instance == "ScreenGui" then ins.ResetOnSpawn = false end
         
         for prop, value in next, options do 
             ins[prop] = value
@@ -697,7 +698,7 @@ end
 -- elements 
     local tooltip_sgui = library:create("ScreenGui", {
         Enabled = true,
-        Parent = gethui(),
+        Parent = playerGui,
         Name = "",
         DisplayOrder = 500, 
     })
@@ -851,7 +852,7 @@ end
             -- Panel
                 items.sgui = library:create("ScreenGui", {
                     Enabled = true,
-                    Parent = gethui(),
+                    Parent = playerGui,
                     Name = "" 
                 })
                 
@@ -1121,13 +1122,13 @@ end
 
     local sgui = library:create("ScreenGui", {
         Enabled = true,
-        Parent = gethui(),
+        Parent = playerGui,
         Name = "",
         DisplayOrder = 999999, 
     })
 
     local notif_holder = library:create("ScreenGui", {
-        Parent = gethui(),
+        Parent = playerGui,
         Name = "",
         IgnoreGuiInset = true, 
         DisplayOrder = 999999, 
@@ -1427,7 +1428,7 @@ end
 
         library.cache = library:create("ScreenGui", {
             Enabled = false,
-            Parent = gethui(),
+            Parent = playerGui,
             Name = "" 
         })
 
